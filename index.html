@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>钢板弹簧长度设计计算工具</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:       #1a1a1a;
+    --surface:  #242424;
+    --surface2: #2e2e2e;
+    --surface3: #383838;
+    --border:   #484848;
+    --border2:  #585858;
+    --text:     #f0f0f0;
+    --text2:    #c0c0c0;
+    --text3:    #888;
+    --accent:   #4caf7d;
+    --accent-bg:#1a3328;
+    --accent2:  #5b9bd5;
+    --yellow:   #f0c040;
+    --mono: 'Courier New', Courier, monospace;
+    --sans: 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { font-size: 16px; }
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.6; overflow-x: hidden; }
+
+  /* ── Header ── */
+  .page-header {
+    background: #111;
+    border-bottom: 2px solid var(--accent);
+    padding: .9rem 1rem;
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .3rem;
+  }
+  .page-header h1 { font-size: 17px; font-weight: 700; color: var(--text); letter-spacing: .02em; line-height: 1.4; }
+  .page-header .sub { font-size: 12px; color: var(--text3); font-family: var(--mono); }
+
+  /* ── Layout ── */
+  .layout {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 1rem .75rem 3rem;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  /* ── Panel ── */
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 1rem; }
+  .panel-head { background: var(--surface3); border-bottom: 1px solid var(--border); padding: .65rem 1rem; font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+  .panel-body { padding: 1rem; }
+
+  /* ── Fields ── */
+  .field { margin-bottom: .9rem; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 14px; font-weight: 600; color: var(--text2); margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%;
+    padding: 12px 12px;
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    background: var(--surface3);
+    color: var(--text);
+    font-size: 16px; /* prevent iOS zoom */
+    font-family: var(--mono);
+    transition: border-color .15s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23888' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(76,175,125,.18); }
+  .field .hint { font-size: 12px; color: var(--text3); margin-top: 5px; line-height: 1.5; }
+  .sep { height: 1px; background: var(--border); margin: .9rem 0; }
+
+  /* ── Case Buttons ── */
+  .case-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: .9rem; }
+  .case-btn {
+    padding: 10px 6px;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    background: var(--surface2);
+    cursor: pointer;
+    text-align: center;
+    transition: all .15s;
+    -webkit-appearance: none;
+  }
+  .case-btn:active { opacity: .75; }
+  .case-btn.active { border: 2px solid var(--accent); background: var(--accent-bg); }
+  .case-btn .num { font-size: 24px; font-weight: 700; color: var(--text3); display: block; margin-bottom: 3px; font-family: var(--mono); }
+  .case-btn.active .num { color: var(--accent); }
+  .case-btn .desc { font-size: 12px; color: var(--text3); line-height: 1.4; }
+  .case-btn.active .desc { color: var(--accent); }
+
+  .case-info { font-size: 13px; color: var(--text2); background: var(--surface3); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 9px 12px; line-height: 1.7; margin-bottom: .9rem; }
+
+  /* ── Variable H grid ── */
+  .h-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+  .h-cell { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .h-cell .idx { font-size: 12px; color: var(--text3); font-family: var(--mono); }
+  .h-cell input {
+    width: 100%;
+    padding: 8px 4px;
+    text-align: center;
+    border: 1px solid var(--border2);
+    border-radius: 5px;
+    font-size: 15px;
+    font-family: var(--mono);
+    background: var(--surface3);
+    color: var(--text);
+    -webkit-appearance: none;
+  }
+  .h-cell input:focus { outline: none; border-color: var(--accent); }
+
+  /* ── Formula Box ── */
+  .formula-box {
+    background: var(--surface3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: .85rem 1rem;
+    font-size: 14px;
+    font-family: var(--mono);
+    color: var(--yellow);
+    line-height: 2;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .formula-box .f-title { font-family: var(--sans); font-size: 12px; font-weight: 700; color: var(--text3); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 5px; white-space: normal; }
+
+  /* ── Calc Button ── */
+  .calc-btn {
+    width: 100%;
+    padding: 15px;
+    background: var(--accent);
+    color: #0a1f14;
+    border: none;
+    border-radius: 8px;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: .06em;
+    transition: background .15s, transform .1s;
+    margin-top: .6rem;
+    -webkit-appearance: none;
+    touch-action: manipulation;
+  }
+  .calc-btn:active { transform: scale(.98); background: #5cc990; }
+
+  /* ── Results ── */
+  .results-area { display: flex; flex-direction: column; gap: 1rem; }
+
+  .metric-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .8rem .9rem; }
+  .metric .m-label { font-size: 12px; color: var(--text3); margin-bottom: 3px; font-weight: 600; }
+  .metric .m-val   { font-size: 22px; font-weight: 700; font-family: var(--mono); color: var(--accent); line-height: 1.2; }
+  .metric .m-unit  { font-size: 13px; color: var(--text3); }
+
+  /* ── Table ── */
+  .result-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; position: relative; }
+  .table-scroll-hint { font-size: 12px; color: var(--text3); text-align: right; padding: 5px 10px 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
+  thead { background: var(--surface3); position: sticky; top: 0; z-index: 1; }
+  th { padding: 10px 10px; text-align: right; font-weight: 700; font-size: 13px; color: var(--accent); letter-spacing: .03em; border-bottom: 2px solid var(--border2); white-space: nowrap; }
+  th:first-child { text-align: center; }
+  td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--border); font-family: var(--mono); color: var(--text); white-space: nowrap; font-size: 14px; }
+  td:first-child { text-align: center; font-weight: 700; font-size: 16px; color: var(--text2); }
+  tr:last-child td { border-bottom: none; }
+  tr:active td { background: var(--surface3); }
+  .eq-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: var(--accent-bg); color: var(--accent); font-family: var(--sans); border: 1px solid var(--accent); }
+  .highlight-row td { background: var(--accent-bg) !important; color: #c8f0dc !important; }
+  .highlight-row td:first-child { color: var(--accent) !important; }
+
+  /* ── Charts ── */
+  .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+  .chart-title { font-size: 15px; font-weight: 700; color: var(--text2); letter-spacing: .03em; margin-bottom: .8rem; }
+
+  /* ── Placeholder ── */
+  .placeholder { background: var(--surface); border: 2px dashed var(--border2); border-radius: 10px; padding: 3rem 1.5rem; text-align: center; color: var(--text3); font-size: 16px; line-height: 2; }
+  .placeholder .big { font-size: 48px; margin-bottom: .5rem; opacity: .3; }
+
+  /* ── Desktop enhancements ── */
+  @media (min-width: 700px) {
+    .page-header { flex-direction: row; align-items: center; gap: 1.5rem; padding: 1.1rem 2rem; }
+    .page-header h1 { font-size: 22px; }
+    .page-header .sub { font-size: 14px; }
+    .layout { padding: 1.5rem 1.5rem 4rem; }
+    .metric-row { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+    .metric .m-val { font-size: 26px; }
+    table { font-size: 15px; }
+    td { font-size: 15px; }
+  }
+  @media (min-width: 960px) {
+    .layout { grid-template-columns: 380px 1fr; gap: 1.5rem; align-items: start; }
+    .page-header h1 { font-size: 24px; }
+    .formula-box { font-size: 16px; }
+  }
+user-select: none
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <h1>钢板弹簧各片长度设计计算</h1>
+  <span class="sub">· 多片钢板弹簧 · 4 种设计情况</span>
+</div>
+
+<div class="layout">
+
+  <div>
+    <div class="panel">
+      <div class="panel-head">基本参数</div>
+      <div class="panel-body">
+        <div class="field">
+          <label>主片半长 L/2 (mm)</label>
+          <input type="number" id="L2" value="750" min="100" max="2000" step="0.5" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label>U 形螺栓中心距 S/2 (mm)</label>
+          <input type="number" id="S2" value="107.5" min="10" max="500" step="0.5" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label>夹紧系数 k</label>
+          <input type="number" id="k" value="0.5" min="0" max="1" step="0.1" inputmode="decimal">
+          <span class="hint">刚性夹紧取 0.5，弹性夹紧取 0.75</span>
+        </div>
+        <div class="field">
+          <label>总片数 n</label>
+          <input type="number" id="n_total" value="13" min="2" max="20" step="1" inputmode="numeric">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">计算情况选择</div>
+      <div class="panel-body">
+        <div class="case-grid">
+          <button class="case-btn active" data-case="1">
+            <span class="num">①</span>
+            <span class="desc">前 m 片等长<br>各片等厚</span>
+          </button>
+          <button class="case-btn" data-case="2">
+            <span class="num">②</span>
+            <span class="desc">前 m 片等长<br>各片变厚</span>
+          </button>
+          <button class="case-btn" data-case="3">
+            <span class="num">③</span>
+            <span class="desc">每片不等长<br>各片等厚</span>
+          </button>
+          <button class="case-btn" data-case="4">
+            <span class="num">④</span>
+            <span class="desc">每片不等长<br>各片变厚</span>
+          </button>
+        </div>
+        <div class="case-info" id="case-info"></div>
+
+        <div id="p-equal-h">
+          <div class="field">
+            <label>各片厚度 h (mm)</label>
+            <select id="h_sel">
+              <option value="11">h = 11 mm</option>
+              <option value="10">h = 10 mm</option>
+              <option value="9">h = 9 mm</option>
+              <option value="0">自定义…</option>
+            </select>
+          </div>
+          <div class="field" id="p-custom-h" style="display:none">
+            <label>自定义厚度 (mm)</label>
+            <input type="number" id="h_custom" value="11" min="1" max="50" step="0.5" inputmode="decimal">
+          </div>
+        </div>
+
+        <div id="p-var-h" style="display:none">
+          <div class="field">
+            <label>各片厚度 h（共 <span id="var-n">13</span> 片，可直接修改）</label>
+            <div class="h-grid" id="h-var-grid"></div>
+            <span class="hint">默认值来自 JN-150 原始表格数据</span>
+          </div>
+        </div>
+
+        <div id="p-m-equal">
+          <div class="sep"></div>
+          <div class="field">
+            <label>等长主片片数 m</label>
+            <input type="number" id="m_eq" value="3" min="1" max="6" step="1" inputmode="numeric">
+            <span class="hint">前 m 片长度均等于主片全长 L</span>
+          </div>
+        </div>
+
+        <div class="sep"></div>
+
+        <div class="formula-box">
+          <div class="f-title">计算公式</div>
+          H = Σ hᵢ³<br>
+          tan = H ÷ [(L − s) / 2]<br>
+          L₁ = L<br>
+          Lᵢ = 2(H − Σhⱼ³[1..i−1]) ÷ tan + s
+        </div>
+
+        <button class="calc-btn" onclick="calculate()">▶  开始计算</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="results-area">
+    <div id="placeholder" class="placeholder">
+      <div class="big">∿</div>
+      选择计算情况，填写参数<br>点击「开始计算」查看各片长度
+    </div>
+
+    <div id="result-block" style="display:none;flex-direction:column;gap:1rem">
+      <div class="metric-row" id="metrics"></div>
+
+      <div class="result-table-wrap">
+        <div class="table-scroll-hint">← 左右滑动查看完整表格 →</div>
+        <table>
+          <thead>
+            <tr>
+              <th>片号 K</th>
+              <th>h (mm)</th>
+              <th>h³</th>
+              <th>Σh³ 累计</th>
+              <th>全长 Lᵢ (mm)</th>
+              <th>圆整 (mm)</th>
+              <th>半长 Lᵢ/2 (mm)</th>
+              <th>圆整 (mm)</th>
+              <th>备注</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="chart-wrap">
+        <div class="chart-title">各片全长分布（mm）</div>
+        <div style="position:relative;width:100%;height:260px">
+          <canvas id="chart" role="img" aria-label="各片钢板弹簧全长分布柱状图"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <div class="chart-title">各片半长分布（mm）</div>
+        <div style="position:relative;width:100%;height:260px">
+          <canvas id="chart2" role="img" aria-label="各片钢板弹簧半长分布柱状图"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function round5(x){ return Math.round(x/5)*5; }
+const DEFAULT_H = [11,11,10,10,10,10,9,9,9,9,9,9,9];
+const CASE_DESC = {
+  1:'前 m 片等长（长度 = L），各片厚度相等。有效迭代片数 n₀ = n − m + 1，h 数组取第 1 片与第 m+1 片起的各片。',
+  2:'前 m 片等长（长度 = L），各片厚度不相等（按 JN-150 表格参数，可自行修改每片厚度）。',
+  3:'每片不等长，各片厚度相等（可选 h = 11 / 10 / 9 mm 或自定义）。n₀ = n，从第 2 片起逐片缩短。',
+  4:'每片不等长，各片厚度不相等（按 JN-150 表格参数，可自行修改每片厚度）。'
+};
+let curCase = 1, charts = [];
+
+function setCase(c) {
+  curCase = c;
+  document.querySelectorAll('.case-btn').forEach(b => b.classList.toggle('active', +b.dataset.case === c));
+  document.getElementById('case-info').textContent = CASE_DESC[c];
+  document.getElementById('p-equal-h').style.display  = (c===1||c===3) ? 'block' : 'none';
+  document.getElementById('p-var-h').style.display    = (c===2||c===4) ? 'block' : 'none';
+  document.getElementById('p-m-equal').style.display  = (c===1||c===2) ? 'block' : 'none';
+}
+document.querySelectorAll('.case-btn').forEach(b => b.addEventListener('click', () => setCase(+b.dataset.case)));
+document.getElementById('h_sel').addEventListener('change', function() {
+  document.getElementById('p-custom-h').style.display = this.value === '0' ? 'block' : 'none';
+});
+
+function rebuildVarH() {
+  const n = parseInt(document.getElementById('n_total').value) || 13;
+  document.getElementById('var-n').textContent = n;
+  const grid = document.getElementById('h-var-grid');
+  const existing = Array.from(grid.querySelectorAll('input')).map(i => parseFloat(i.value));
+  grid.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const cell = document.createElement('div'); cell.className = 'h-cell';
+    cell.innerHTML = `<span class="idx">K${i+1}</span>`;
+    const inp = document.createElement('input');
+    inp.type='number'; inp.min=1; inp.max=50; inp.step=0.5;
+    inp.setAttribute('inputmode','decimal');
+    inp.value = existing[i] !== undefined ? existing[i] : (DEFAULT_H[i] ?? DEFAULT_H[DEFAULT_H.length-1]);
+    cell.appendChild(inp); grid.appendChild(cell);
+  }
+}
+document.getElementById('n_total').addEventListener('change', rebuildVarH);
+
+function getVarH() {
+  const n = parseInt(document.getElementById('n_total').value) || 13;
+  return Array.from(document.querySelectorAll('#h-var-grid input')).map(i=>parseFloat(i.value)||9).slice(0,n);
+}
+
+function calculate() { try {
+  const L = parseFloat(document.getElementById('L2').value)*2;
+  const s = parseFloat(document.getElementById('S2').value)*2;
+  const n = parseInt(document.getElementById('n_total').value)||13;
+  const m = (curCase===1||curCase===2) ? (parseInt(document.getElementById('m_eq').value)||3) : 1;
+
+  let h_all;
+  if (curCase===1||curCase===3) {
+    const sel=document.getElementById('h_sel').value;
+    const hv=sel==='0'?(parseFloat(document.getElementById('h_custom').value)||11):parseFloat(sel);
+    h_all=Array(n).fill(hv);
+  } else {
+    h_all=getVarH();
+    while(h_all.length<n) h_all.push(h_all[h_all.length-1]||9);
+    h_all=h_all.slice(0,n);
+  }
+
+  let h_eff, n0;
+  if (curCase===1||curCase===2) { n0=n-m+1; h_eff=[h_all[0],...h_all.slice(m)]; }
+  else { n0=n; h_eff=[...h_all]; }
+
+  const h3=h_eff.map(h=>h*h*h);
+  const H=h3.reduce((a,b)=>a+b,0);
+  const tanV=H/((L-s)/2);
+  let cumh3=[0];
+  for(let i=0;i<h3.length;i++) cumh3.push(cumh3[i]+h3[i]);
+
+  const lEff=[L];
+  for(let i=1;i<n0;i++) lEff.push(2*(H-cumh3[i])/tanV+s);
+
+  let allLen=[],allH=[];
+  if(curCase===1||curCase===2){
+    for(let i=0;i<m;i++){allLen.push(L);allH.push(h_all[i]);}
+    for(let i=1;i<n0;i++){allLen.push(lEff[i]);allH.push(h_all[m+i-1]);}
+  } else { allLen=[...lEff]; allH=[...h_all]; }
+
+  const minL=allLen[allLen.length-1];
+  document.getElementById('metrics').innerHTML=`
+    <div class="metric"><div class="m-label">主片全长 L</div><div class="m-val">${L.toFixed(0)}<span class="m-unit"> mm</span></div></div>
+    <div class="metric"><div class="m-label">主片半长 L/2</div><div class="m-val">${(L/2).toFixed(0)}<span class="m-unit"> mm</span></div></div>
+    <div class="metric"><div class="m-label">有效片数 n₀</div><div class="m-val">${n0}<span class="m-unit"> 片</span></div></div>
+    <div class="metric"><div class="m-label">H = Σh³</div><div class="m-val">${H.toFixed(0)}</div></div>
+    <div class="metric"><div class="m-label">最短片全长</div><div class="m-val">${minL.toFixed(1)}<span class="m-unit"> mm</span></div></div>
+    <div class="metric"><div class="m-label">最短片半长</div><div class="m-val">${(minL/2).toFixed(1)}<span class="m-unit"> mm</span></div></div>`;
+
+  const tbody=document.getElementById('tbody'); tbody.innerHTML='';
+  let cumSum=0;
+  allLen.forEach((li,i)=>{
+    const h=allH[i],h3v=h*h*h; cumSum+=h3v;
+    const isEq=(curCase===1||curCase===2)&&i<m;
+    const tr=document.createElement('tr'); if(isEq) tr.className='highlight-row';
+    tr.innerHTML=`<td>${i+1}</td><td>${h}</td><td>${h3v}</td><td>${cumSum}</td><td>${li.toFixed(2)}</td><td>${round5(li)}</td><td>${(li/2).toFixed(2)}</td><td>${round5(li/2)}</td><td>${isEq?'<span class="eq-badge">等于 L</span>':''}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // ── 先显示结果区域，再创建图表（避免图表加载失败导致结果不显示）──
+  document.getElementById('placeholder').style.display='none';
+  const rb=document.getElementById('result-block'); rb.style.display='flex';
+
+  // Smooth scroll to results on mobile
+  if (window.innerWidth < 960) {
+    setTimeout(()=>{ rb.scrollIntoView({behavior:'smooth', block:'start'}); }, 100);
+  }
+
+  // ── 图表创建（用 try-catch 隔离，失败不影响数据展示）──
+  charts.forEach(c=>{ try{c.destroy();}catch(e){} }); charts=[];
+
+  if (typeof Chart === 'undefined') {
+    // Chart.js 未加载时隐藏图表容器，给出提示
+    ['chart','chart2'].forEach(id=>{
+      const wrap = document.getElementById(id).closest('.chart-wrap');
+      if(wrap) wrap.innerHTML='<div style="padding:1rem;color:var(--text3);font-size:13px;text-align:center">图表库加载失败，请检查网络后刷新页面。数据表格仍可正常使用。</div>';
+    });
+    return;
+  }
+
+  const labels=allLen.map((_,i)=>'K'+(i+1));
+  const colors=allLen.map((_,i)=>(curCase===1||curCase===2)&&i<m?'#5b9bd5':'#4caf7d');
+
+  const isMobile = window.innerWidth < 600;
+  const tickFontSize = isMobile ? 11 : 13;
+
+  function mkChart(id,data,unit){
+    try {
+      charts.push(new Chart(document.getElementById(id),{
+        type:'bar',
+        data:{labels,datasets:[{data:data.map(v=>+v.toFixed(2)),backgroundColor:colors,borderRadius:3,borderSkipped:false}]},
+        options:{
+          responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw.toFixed(1)} ${unit}`}}},
+          scales:{
+            x:{ticks:{font:{size:tickFontSize,family:'Courier New'},color:'#b8b8b8',maxRotation:45,minRotation:0},grid:{display:false}},
+            y:{ticks:{font:{size:tickFontSize,family:'Courier New'},color:'#b8b8b8',callback:v=>v+' '+unit},grid:{color:'rgba(255,255,255,.07)'}}
+          }
+        }
+      }));
+    } catch(e) {
+      const wrap = document.getElementById(id).closest('.chart-wrap');
+      if(wrap) wrap.innerHTML='<div style="padding:1rem;color:var(--text3);font-size:13px;text-align:center">图表渲染失败。</div>';
+    }
+  }
+  mkChart('chart',allLen,'mm');
+  mkChart('chart2',allLen.map(l=>l/2),'mm');
+
+  } catch(err) {
+    // 顶层异常捕获：至少把错误信息显示给用户
+    console.error('计算出错:', err);
+    document.getElementById('placeholder').innerHTML =
+      '<div class="big" style="font-size:32px;opacity:.6">⚠️</div>' +
+      '计算出错：' + (err.message || err) + '<br><span style="font-size:13px">请检查输入参数后重试</span>';
+    document.getElementById('placeholder').style.display='';
+  }
+}
+
+setCase(1); rebuildVarH();
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+if (e.key === 'F12' || 
+(e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+(e.ctrlKey && e.key === 'U') ||
+(e.ctrlKey && e.key === 'S')) {
+e.preventDefault();
+return false;
+}
+});
+
+</script>
+<script>
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('keydown', e => {
+    if (e.key === 'F12' || 
+        (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+        (e.ctrlKey && e.key === 'U') ||
+        (e.ctrlKey && e.key === 'S')) {
+      e.preventDefault();
+      return false;
+    }
+  });
+</script>
+
+</body>
+</html>
